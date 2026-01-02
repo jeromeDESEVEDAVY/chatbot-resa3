@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Chatbot Restaurant IA en Ligne</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f4f4; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
+    #chat { width:400px; background:#fff; padding:20px; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); display:flex; flex-direction:column; }
+    #messages { flex:1; overflow-y:auto; margin-bottom:10px; }
+    .bot { color:#333; margin:5px 0; }
+    .user { color:#007bff; text-align:right; margin:5px 0; }
+    #input { padding:10px; border-radius:6px; border:1px solid #ccc; flex:1; }
+    button { padding:10px 15px; margin-left:5px; border:none; background:#007bff; color:#fff; border-radius:6px; cursor:pointer; }
+    button:hover { background:#0056b3; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+  <div id="chat">
+    <h3>🍽️ Chatbot Restaurant IA</h3>
+    <div id="messages"></div>
+    <div style="display:flex">
+      <input id="input" placeholder="Écrivez votre message..." />
+      <button id="send">Envoyer</button>
+    </div>
+  </div>
+
+  <script>
+    const messages = document.getElementById('messages');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+
+    async function sendToAI(message) {
+      try {
+        const response = await axios.post('https://api.openai.com/v1/chat/completions', {
+          model: 'gpt-4',
+          messages: [{ role: 'user', content: message }],
+          max_tokens: 200
+        }, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer VOTRE_CLE_API_OPENAI'
+          }
+        });
+        return response.data.choices[0].message.content;
+      } catch (error) {
+        console.error(error);
+        return "Désolé, je n'arrive pas à répondre pour le moment.";
+      }
+    }
+
+    async function saveReservation(reservation) {
+      try {
+        await axios.post('https://votre-backend.com/reservations', reservation);
+        addMessage(`✅ Réservation confirmée pour ${reservation.nom}, ${reservation.personnes} personnes le ${reservation.date} à ${reservation.heure}.`, 'bot');
+      } catch (error) {
+        console.error(error);
+        addMessage("Erreur lors de la sauvegarde de la réservation.", 'bot');
+      }
+    }
+
+    function addMessage(text, cls) {
+      const div = document.createElement('div');
+      div.className = cls;
+      div.innerText = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    addMessage("Bonjour 👋 Je suis votre assistant IA pour le restaurant.", "bot");
+
+    let reservationStep = 0;
+    let currentReservation = {};
+
+    async function processMessage(text) {
+      text = text.toLowerCase();
+      if (text.includes('réserver')) {
+        reservationStep = 1;
+        addMessage("Pour quelle date souhaitez-vous réserver ? (ex: 12/01/2026)", 'bot');
+      } else if (reservationStep === 1) {
+        currentReservation.date = text;
+        reservationStep = 2;
+        addMessage("À quelle heure ? (ex: 20:00)", 'bot');
+      } else if (reservationStep === 2) {
+        currentReservation.heure = text;
+        reservationStep = 3;
+        addMessage("Pour combien de personnes ?", 'bot');
+      } else if (reservationStep === 3) {
+        currentReservation.personnes = text;
+        reservationStep = 4;
+        addMessage("Quel est votre nom ?", 'bot');
+      } else if (reservationStep === 4) {
+        currentReservation.nom = text;
+        reservationStep = 0;
+        await saveReservation(currentReservation);
+        currentReservation = {};
+      } else {
+        const aiReply = await sendToAI(text);
+        addMessage(aiReply, 'bot');
+      }
+    }
+
+    sendBtn.addEventListener('click', () => {
+      const text = input.value;
+      if (!text) return;
+      addMessage(text, 'user');
+      input.value = '';
+      processMessage(text);
+    });
+
+    input.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') sendBtn.click();
+    });
+  </script>
+</body>
+</html>
